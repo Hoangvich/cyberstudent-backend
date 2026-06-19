@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Đăng nhập — CyberStudent</title>
+  <meta name="description" content="Đăng nhập vào hệ thống quản lý học sinh CyberStudent">
+  <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body class="auth-page">
+  <div class="auth-card">
+    <div class="auth-card-header">
+      <h1>CyberStudent</h1>
+      <p>Hệ thống quản lý học sinh, lớp học và giáo viên</p>
+    </div>
+
+    <p id="login-error" class="auth-error" hidden></p>
+
+    <form id="form-login" class="auth-form" autocomplete="on" novalidate>
+      <div class="form-field">
+        <label for="login-username">Tên đăng nhập</label>
+        <input id="login-username" name="username" type="text" autocomplete="username" placeholder="Nhập tên đăng nhập">
+      </div>
+      <div class="form-field">
+        <label for="login-password">Mật khẩu</label>
+        <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu">
+      </div>
+      <button type="submit" class="btn btn-primary btn-block" id="btn-login">Đăng nhập</button>
+    </form>
+
+    <p class="auth-hint">
+      Tài khoản admin mặc định: <code>admin</code> / <code>admin123</code>
+    </p>
+
+    <p class="auth-switch">
+      Chưa có tài khoản? <a href="/register.html">Đăng ký ngay</a>
+    </p>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="/js/auth.js"></script>
+  <script>
+    (function () {
+      if (CyberAuth.isLoggedIn()) {
+        window.location.href = '/index.html';
+        return;
+      }
+
+      const errEl = document.getElementById('login-error');
+
+      function showError(msg) {
+        errEl.textContent = msg;
+        errEl.hidden = !msg;
+      }
+
+      async function postAuth(path, body) {
+        const res = await fetch(CyberAuth.apiBase + '/auth/' + path, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (data && data.errors) {
+            const err = new Error(data.message || 'Dữ liệu không hợp lệ');
+            err.fieldErrors = data.errors;
+            throw err;
+          }
+          throw new Error(data.message || 'Yêu cầu thất bại');
+        }
+        return data;
+      }
+
+      const form = document.getElementById('form-login');
+      const btn  = document.getElementById('btn-login');
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        showError('');
+        form.querySelectorAll('.field-error').forEach(el => el.remove());
+        btn.disabled = true;
+        btn.textContent = 'Đang đăng nhập…';
+        const fd = new FormData(form);
+        try {
+          const auth = await postAuth('login', {
+            username: fd.get('username'),
+            password: fd.get('password'),
+          });
+          CyberAuth.saveSession(auth);
+          window.location.href = '/index.html';
+        } catch (err) {
+          if (err.fieldErrors) {
+            for (const [field, msg] of Object.entries(err.fieldErrors)) {
+              const input = form.elements[field];
+              if (input) {
+                const errEl = document.createElement("div");
+                errEl.className = "field-error";
+                errEl.style.color = "var(--danger)";
+                errEl.style.fontSize = "0.8rem";
+                errEl.style.marginTop = "0.3rem";
+                errEl.style.fontFamily = "var(--font-heading)";
+                errEl.style.fontStyle = "italic";
+                errEl.textContent = "⚠ " + msg;
+                input.parentNode.appendChild(errEl);
+              }
+            }
+          } else {
+            showError(err.message);
+          }
+          btn.disabled = false;
+          btn.textContent = 'Đăng nhập';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

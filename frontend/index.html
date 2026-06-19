@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CyberStudent — Quản lý trường học</title>
+  <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
+  <link rel="stylesheet" href="/css/app.css">
+  <style>
+    [data-admin-only] { display: none !important; }
+    body.is-admin [data-admin-only] { display: inline-flex !important; }
+F
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: flex-end;
+      padding: 0.75rem 1rem;
+      background: #fafbfc;
+      border-bottom: 1px solid var(--border);
+    }
+    .filter-bar .form-field {
+      margin: 0;
+      min-width: 140px;
+      flex: 1 1 140px;
+    }
+    .filter-bar .form-field label {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-bottom: 0.25rem;
+    }
+    .filter-bar .form-field input,
+    .filter-bar .form-field select {
+      padding: 0.35rem 0.5rem;
+      font-size: 0.8125rem;
+    }
+    .filter-bar .filter-actions {
+      display: flex;
+      gap: 0.375rem;
+      padding-bottom: 1px;
+    }
+    .pagination {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.625rem 1rem;
+      border-top: 1px solid var(--border);
+      background: #fafbfc;
+    }
+    .page-info {
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+
+  <p id="readonly-banner" class="readonly-banner" hidden>
+    Chế độ hạn chế — giáo viên chỉ được quản lý học sinh.
+  </p>
+
+  <div class="app-layout">
+    <nav class="app-nav" aria-label="Điều hướng chính">
+      <div class="brand">
+        <h1>CyberStudent</h1>
+        <p>Hệ thống quản lý học sinh</p>
+      </div>
+      <button type="button" data-panel="hocsinh" class="active"><i class='bx bx-user-circle'></i> Học sinh</button>
+      <button type="button" data-panel="lophoc"><i class='bx bx-building-house'></i> Lớp học</button>
+      <button type="button" data-panel="giaovien"><i class='bx bx-briefcase'></i> Giáo viên</button>
+      <div class="nav-group">
+        <div class="nav-label">Báo cáo</div>
+        <button type="button" data-panel="report-hs"><i class='bx bx-bar-chart-alt-2'></i> Học sinh &amp; lớp</button>
+        <button type="button" data-panel="report-dslop"><i class='bx bx-list-ul'></i> Danh sách theo lớp</button>
+        <button type="button" data-panel="report-gv2"><i class='bx bx-group'></i> GV từ 2 lớp trở lên</button>
+      </div>
+      <div class="nav-group" data-admin-only>
+        <div class="nav-label">Hệ thống</div>
+        <button type="button" data-panel="admin"><i class='bx bx-cog'></i> Quản lý hệ thống</button>
+      </div>
+    </nav>
+
+    <main class="app-main">
+      <header class="app-header">
+        <div class="user-bar">
+          <span id="user-display" class="user-display"></span>
+          <span id="role-badge" class="role-badge"></span>
+          <button type="button" id="btn-logout" class="btn btn-secondary btn-sm"><i class='bx bx-log-out'></i></button>
+        </div>
+      </header>
+      <div class="panel-container">
+      <div id="status-bar" class="status-bar" role="status">
+        <span class="dot" aria-hidden="true"></span>
+        <span id="status-text">Đang kiểm tra kết nối API…</span>
+      </div>
+
+      <!-- HỌC SINH -->
+      <section id="panel-hocsinh" class="panel active" aria-labelledby="title-hocsinh">
+        <div class="panel-header">
+          <h2 id="title-hocsinh">Quản lý học sinh</h2>
+          <div style="display: flex; gap: 8px;">
+            <button type="button" class="btn btn-secondary" id="btn-import-hocsinh" data-require-perm="WRITE_HOCSINH">📥 Import Excel</button>
+            <input type="file" id="file-import-hocsinh" accept=".xlsx" hidden>
+            <button type="button" class="btn btn-primary" id="btn-add-hocsinh" data-require-perm="WRITE_HOCSINH"><i class='bx bx-plus'></i> Thêm học sinh</button>
+          </div>
+        </div>
+        <div class="card">
+          <form id="filter-hocsinh" class="filter-bar">
+            <div class="form-field">
+              <label>Tìm kiếm</label>
+              <input type="text" name="keyword" placeholder="Mã hoặc tên học sinh…">
+            </div>
+            <div class="form-field">
+              <label>Lớp học</label>
+              <select name="maLop" id="filter-hs-malop">
+                <option value="">— Tất cả —</option>
+              </select>
+            </div>
+            <div class="filter-actions">
+              <button type="submit" class="btn btn-primary btn-sm">Lọc</button>
+              <button type="reset" class="btn btn-secondary btn-sm">Xóa</button>
+            </div>
+          </form>
+          <div id="table-hocsinh" class="table-wrap"></div>
+          <div id="pagination-hocsinh"></div>
+        </div>
+      </section>
+
+      <!-- LỚP HỌC -->
+      <section id="panel-lophoc" class="panel" aria-labelledby="title-lophoc">
+        <div class="panel-header">
+          <h2 id="title-lophoc">Quản lý lớp học</h2>
+          <div style="display: flex; gap: 8px;">
+            <button type="button" class="btn btn-secondary" id="btn-import-lophoc" data-require-perm="WRITE_LOPHOC">📥 Import Excel</button>
+            <input type="file" id="file-import-lophoc" accept=".xlsx" hidden>
+            <button type="button" class="btn btn-primary" id="btn-add-lophoc" data-require-perm="WRITE_LOPHOC"><i class='bx bx-plus'></i> Thêm lớp học</button>
+          </div>
+        </div>
+        <div class="card">
+          <form id="filter-lophoc" class="filter-bar">
+            <div class="form-field">
+              <label>Tìm kiếm</label>
+              <input type="text" name="keyword" placeholder="Mã hoặc tên lớp…">
+            </div>
+            <div class="form-field">
+              <label>Giáo viên</label>
+              <select name="maGiangVien" id="filter-lh-magv">
+                <option value="">— Tất cả —</option>
+              </select>
+            </div>
+            <div class="form-field" style="min-width:120px;flex:0">
+              <label>Loại lớp</label>
+              <select name="loaiLop">
+                <option value="">— Tất cả —</option>
+                <option value="true">Lớp chọn</option>
+                <option value="false">Lớp thường</option>
+              </select>
+            </div>
+            <div class="filter-actions">
+              <button type="submit" class="btn btn-primary btn-sm">Lọc</button>
+              <button type="reset" class="btn btn-secondary btn-sm">Xóa</button>
+            </div>
+          </form>
+          <div id="table-lophoc" class="table-wrap"></div>
+          <div id="pagination-lophoc"></div>
+        </div>
+      </section>
+
+      <!-- GIÁO VIÊN -->
+      <section id="panel-giaovien" class="panel" aria-labelledby="title-giaovien">
+        <div class="panel-header">
+          <h2 id="title-giaovien">Quản lý giáo viên</h2>
+          <div style="display: flex; gap: 8px;">
+            <button type="button" class="btn btn-secondary" id="btn-import-giaovien" data-require-perm="WRITE_GIAOVIEN">📥 Import Excel</button>
+            <input type="file" id="file-import-giaovien" accept=".xlsx" hidden>
+            <button type="button" class="btn btn-primary" id="btn-add-giaovien" data-require-perm="WRITE_GIAOVIEN"><i class='bx bx-plus'></i> Thêm giáo viên</button>
+          </div>
+        </div>
+        <div class="card">
+          <form id="filter-giaovien" class="filter-bar">
+            <div class="form-field">
+              <label>Tìm kiếm</label>
+              <input type="text" name="keyword" placeholder="Mã hoặc tên giáo viên…">
+            </div>
+            <div class="form-field" style="min-width:90px;flex:0">
+              <label>Tuổi từ</label>
+              <input type="number" name="tuoiMin" min="18" max="70" placeholder="18">
+            </div>
+            <div class="form-field" style="min-width:90px;flex:0">
+              <label>Tuổi đến</label>
+              <input type="number" name="tuoiMax" min="18" max="70" placeholder="70">
+            </div>
+            <div class="filter-actions">
+              <button type="submit" class="btn btn-primary btn-sm">Lọc</button>
+              <button type="reset" class="btn btn-secondary btn-sm">Xóa</button>
+            </div>
+          </form>
+          <div id="table-giaovien" class="table-wrap"></div>
+          <div id="pagination-giaovien"></div>
+        </div>
+      </section>
+
+      <!-- BÁO CÁO -->
+      <section id="panel-report-hs" class="panel" aria-labelledby="title-report-hs">
+        <div class="panel-header">
+          <h2 id="title-report-hs">Học sinh kèm lớp và giáo viên</h2>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <button type="button" class="btn btn-secondary" id="btn-refresh-report-hs">Làm mới</button>
+            <button type="button" class="btn btn-primary" id="btn-export-hocsinh">
+              📥 Xuất Excel
+            </button>
+          </div>
+        </div>
+        <div class="card">
+          <form id="filter-report-hs" class="filter-bar">
+            <div class="form-field">
+              <label>Tìm kiếm</label>
+              <input type="text" name="keyword" placeholder="Mã hoặc tên học sinh…">
+            </div>
+            <div class="filter-actions">
+              <button type="submit" class="btn btn-primary btn-sm">Lọc</button>
+              <button type="reset" class="btn btn-secondary btn-sm">Xóa</button>
+            </div>
+          </form>
+          <div id="table-report-hs" class="table-wrap"></div>
+          <div id="pagination-report-hs"></div>
+        </div>
+      </section>
+
+      <section id="panel-report-dslop" class="panel" aria-labelledby="title-report-dslop">
+        <div class="panel-header">
+          <h2 id="title-report-dslop">Danh sách học sinh theo lớp</h2>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <button type="button" class="btn btn-secondary" id="btn-refresh-report-dslop">Làm mới</button>
+            <button type="button" class="btn btn-primary" id="btn-export-dslop">📥 Xuất Excel</button>
+          </div>
+        </div>
+        <div class="card">
+          <form id="filter-report-dslop" class="filter-bar">
+            <div class="form-field">
+              <label>Chọn lớp</label>
+              <select name="maLop" id="filter-dslop-malop">
+                <option value="">— Tất cả lớp —</option>
+              </select>
+            </div>
+            <div class="filter-actions">
+              <button type="submit" class="btn btn-primary btn-sm">Lọc</button>
+              <button type="reset" class="btn btn-secondary btn-sm">Xóa</button>
+            </div>
+          </form>
+          <div id="table-report-dslop" class="table-wrap"></div>
+          <div id="pagination-report-dslop"></div>
+        </div>
+      </section>
+
+      <section id="panel-report-gv2" class="panel" aria-labelledby="title-report-gv2">
+        <div class="panel-header">
+          <h2 id="title-report-gv2">Giáo viên phụ trách từ 2 lớp trở lên</h2>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <button type="button" class="btn btn-secondary" id="btn-refresh-report-gv2">Làm mới</button>
+            <button type="button" class="btn btn-primary" id="btn-export-gv2">📥 Xuất Excel</button>
+          </div>
+        </div>
+        <div class="card">
+          <div id="table-report-gv2" class="table-wrap"></div>
+        </div>
+      </section>
+
+      <!-- QUẢN LÝ HỆ THỐNG -->
+      <section id="panel-admin" class="panel" aria-labelledby="title-admin">
+        <div class="panel-header">
+          <h2 id="title-admin">Quản lý Hệ thống</h2>
+        </div>
+        <div class="card" style="margin-bottom: 2rem;">
+          <div class="panel-header" style="padding-bottom: 0.5rem; border-bottom: 1px solid var(--border);">
+            <h3>Quản lý Người dùng</h3>
+          </div>
+          <!-- Thanh tìm kiếm người dùng -->
+          <div class="filter-bar" style="margin: 1.25rem 0 1rem;">
+            <div class="form-field" style="flex: 1; margin-bottom: 0;">
+              <input type="text" id="search-admin-users"
+                placeholder="🔍 Tìm theo tên đăng nhập, mã GV, vai trò..."
+                autocomplete="off"
+                style="width: 100%;">
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-clear-search-users"
+              style="white-space: nowrap;">Xóa lọc</button>
+          </div>
+          <div id="table-admin-users" class="table-wrap"></div>
+        </div>
+
+        <div class="card">
+          <div class="panel-header" style="padding-bottom: 0.5rem; border-bottom: 1px solid var(--border);">
+            <h3>Quản lý Phân quyền (Role & Permission)</h3>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-add-role">Thêm Role mới</button>
+          </div>
+          <div id="table-admin-roles" class="table-wrap"></div>
+        </div>
+      </section>
+      </div>
+    </main>
+  </div>
+
+  <div id="modal-backdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal">
+      <div id="modal-title" class="modal-header"></div>
+      <form id="modal-form" novalidate>
+        <div id="modal-body" class="modal-body"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="modal-cancel">Hủy</button>
+          <button type="submit" class="btn btn-primary" id="modal-submit">Lưu</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="/js/auth.js"></script>
+  <script src="/js/app.js" defer></script>
+</body>
+</html>
